@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#184e3f">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="description" content="国标麻将训练室：练习 20 个常见番，含认番、拼牌、八番训练与图鉴。仅供学习，无对战、下注或支付。">
+  <title>国标麻将训练室</title>
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="nav">
+    <h1>国标麻将训练室</h1>
+  </header>
+  <div id="app"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="modal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-labelledby="modal-title" aria-modal="true">
+      <h2 id="modal-title">重置训练记录</h2>
+      <p>将清空本机累计答题与正确率。不会影响其他页面或微信小程序里的记录。</p>
+      <div class="modal-actions">
+        <button type="button" id="modal-cancel">取消</button>
+        <button type="button" id="modal-ok" class="primary">确定</button>
+      </div>
+    </div>
+  </div>
+  <noscript>
+    <p class="noscript">请开启 JavaScript 后使用「国标麻将训练室」。本站无需安装，也没有对战、下注或支付。</p>
+  </noscript>
+  <script src="js/engine.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

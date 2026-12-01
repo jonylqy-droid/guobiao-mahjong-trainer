@@ -11,20 +11,20 @@
   var shuffle = engine.shuffle;
   var pick = engine.pick;
   var valid = engine.valid;
+  var assemblable = engine.assemblable;
 
   var STORAGE_KEY = 'mcrlab-web-v1';
   var modes = ['认番', '拼牌', '8番训练', '图鉴'];
-  var filters = ['全部', '顺子', '刻子', '整手', '小番'];
+  var filters = ['全部', '顺子', '刻子', '整手', '和法', '小番'];
+  var fanFilters = ['全部番', '88', '64', '48', '32', '24', '16', '12', '8', '6', '4', '2', '1'];
 
   function empty() { return { n: 0, ok: 0, st: 0 }; }
 
   function tile(t) {
-    return {
-      id: t,
-      face: t === '?' ? '?' : (t[1] === 'z' ? fmt(t) : t[0]),
-      suit: t === '?' || t[1] === 'z' ? '' : fmt(t).slice(1),
-      cls: t === '?' ? 'blank' : t[1]
-    };
+    if (t === '?') return { id: t, face: '?', suit: '', cls: 'blank' };
+    var kind = t[1];
+    if (kind === 'z' || kind === 'f') return { id: t, face: fmt(t), suit: '', cls: kind };
+    return { id: t, face: t[0], suit: fmt(t).slice(1), cls: kind };
   }
 
   function groups(g) { return g.map(function (a) { return a.map(tile); }); }
@@ -57,6 +57,7 @@
   var app = {
     mode: '拼牌',
     filter: '全部',
+    fanFilter: '全部番',
     stats: empty(),
     rate: '—',
     board: [],
@@ -103,9 +104,21 @@
 
   function showCards() {
     app.cards = P.map(function (p, i) {
-      return { i: i, name: p[0], fan: p[1], desc: p[2], category: p[4], board: groups(p[3]()) };
+      var ex = p[3]();
+      return {
+        i: i,
+        name: p[0],
+        fan: p[1],
+        desc: p[2],
+        category: p[4],
+        scenario: ex.scenario || '',
+        assemble: assemblable(p),
+        board: groups(ex)
+      };
     }).filter(function (p) {
-      return app.filter === '全部' || p.category === app.filter;
+      var catOk = app.filter === '全部' || p.category === app.filter;
+      var fanOk = app.fanFilter === '全部番' || String(p.fan) === app.fanFilter;
+      return catOk && fanOk;
     });
     render();
   }
@@ -124,9 +137,14 @@
     showCards();
   }
 
+  function setFan(fan) {
+    app.fanFilter = fan;
+    showCards();
+  }
+
   function learn(i) {
     i = Number(i);
-    app.mode = P[i][4] === '整手' ? '认番' : '拼牌';
+    app.mode = assemblable(P[i]) ? '拼牌' : '认番';
     app.special = i;
     next();
     window.scrollTo(0, 0);
@@ -171,7 +189,7 @@
     }
 
     var poolP = P.map(function (_, idx) { return idx; }).filter(function (idx) {
-      return mode !== '拼牌' || P[idx][4] !== '整手';
+      return mode !== '拼牌' || assemblable(P[idx]);
     });
     var idx = app.special >= 0 ? app.special : pick(poolP.filter(function (j) { return j !== app.last; }));
     app.last = idx;
@@ -188,7 +206,10 @@
         return opts.indexOf(j) === -1;
       })).slice(0, 4 - opts.length));
     }
-    app.question = build ? ('目标：' + p[0] + ' · ' + p[1] + '番') : '观察牌面，选择最符合的番型。';
+    var scenario = g.scenario || '';
+    app.question = build
+      ? ('目标：' + p[0] + ' · ' + p[1] + '番')
+      : (scenario ? (scenario + '选择最符合的番种。') : '观察牌面，选择最符合的番型。');
     app.category = p[4] + '练习';
     app.board = groups(build ? g.map(function (a, k) { return k === miss ? Array(a.length).fill('?') : a; }) : g);
     app.need = build ? g[miss].length : 0;
@@ -301,18 +322,31 @@
 
     if (mode === '图鉴') {
       html += '<div class="panel">';
-      html += '<div class="heading">常用番型图鉴 <span class="tag">20种</span></div>';
+      html += '<div class="heading">国标番种图鉴 <span class="tag">' + app.cards.length + ' / ' + P.length + '</span></div>';
+      html += '<p class="intro">正式竞赛番，可按类别和番数筛选。按钮会写明进入拼牌还是认番。</p>';
+      html += '<div class="filter-label">类别</div>';
       html += '<div class="filters">';
       filters.forEach(function (item) {
         html += '<button type="button" class="filter' + (app.filter === item ? ' active' : '') + '" data-act="filter" data-filter="' + esc(item) + '">' + esc(item) + '</button>';
       });
       html += '</div>';
+      html += '<div class="filter-label">番数</div>';
+      html += '<div class="filters">';
+      fanFilters.forEach(function (item) {
+        var label = item === '全部番' ? item : (item + '番');
+        html += '<button type="button" class="filter' + (app.fanFilter === item ? ' active' : '') + '" data-act="fan" data-fan="' + esc(item) + '">' + esc(label) + '</button>';
+      });
+      html += '</div>';
+      if (!app.cards.length) {
+        html += '<div class="empty-note">这个筛选下没有番种，换一个类别或番数看看。</div>';
+      }
       app.cards.forEach(function (item) {
         html += '<div class="catalog">';
-        html += '<div class="heading">' + esc(item.name) + '<span class="tag">' + esc(item.fan) + '番</span></div>';
+        html += '<div class="heading">' + esc(item.name) + '<span class="tag">' + esc(item.fan) + '番 · ' + esc(item.category) + '</span></div>';
         html += renderBoard(item.board);
+        if (item.scenario) html += '<div class="scenario">' + esc(item.scenario) + '</div>';
         html += '<div class="desc">' + esc(item.desc) + '</div>';
-        html += '<button type="button" data-act="learn" data-i="' + item.i + '" class="outline">专项练习</button>';
+        html += '<button type="button" data-act="learn" data-i="' + item.i + '" class="outline">' + (item.assemble ? '拼牌练习' : '认番练习') + '</button>';
         html += '</div>';
       });
       html += '</div>';
@@ -384,6 +418,7 @@
     var act = btn.getAttribute('data-act');
     if (act === 'mode') setMode(btn.getAttribute('data-mode'));
     else if (act === 'filter') setFilter(btn.getAttribute('data-filter'));
+    else if (act === 'fan') setFan(btn.getAttribute('data-fan'));
     else if (act === 'learn') learn(btn.getAttribute('data-i'));
     else if (act === 'exit-special') exitSpecial();
     else if (act === 'tile') chooseTile(btn.getAttribute('data-t'));
